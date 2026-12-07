@@ -2,6 +2,13 @@
 // REFUND FORM & ADMIN
 // ============================================================
 
+// 환불 건엔 접수 당시 매장명이 저장되므로, 이후 매장명 띄어쓰기가 바뀌어도 찾도록 공백 무시하고 비교
+// ponytail: 이름 자체가 바뀌면 못 찾음 — 그땐 환불 건에 매장 no를 저장하도록 바꿀 것
+function findStoreByName(name) {
+  const key = (name || '').replace(/\s/g, '');
+  return STORES.find(s => (s.name || '').replace(/\s/g, '') === key);
+}
+
 // 입금일 목록 저장/로드 (Supabase settings 테이블, JSON 배열)
 // 3영업일 전 계산 (주말 + 등록된 휴무일/공휴일 모두 제외)
 function calcShinsinDate(dateStr, blockedDates) {
@@ -1178,7 +1185,7 @@ async function generateShinsinContent() {
 
   // Gemini에 보낼 데이터 정리
   const cases = target.map((r, i) => {
-    const store = STORES.find(s => s.name === r.매장명);
+    const store = findStoreByName(r.매장명);
     const isRondi = store?.rondiOne === '론디원';
     const isDirect = store?.type === '직영' || store?.type === '일반/직영';
     return (i+1) + '. 매장: ' + r.매장명 + '(' + (isRondi ? '론디원' : '비론디원') + (isDirect ? '/직영' : '') + '), 기기: ' + r.사용기기 + (r.기기번호 ? ' ' + r.기기번호 : '') + ', 결제수단: ' + r.결제수단 + ', 상세원인: ' + r.상세원인 + ', 취소사유: ' + r.취소사유 + ', 금액: ' + r.최종환불금액 + '원';
@@ -1285,7 +1292,7 @@ async function exportRefundExcel() {
 
   const header = ['No','매장명','직영\n유무','고객번호','회원여부','론디원\n여부','환불 요청 항목','문의유형','상세사유','부담주체','은행명','계좌번호','예금주','최종\n환불\n금액','입금일자'];
   const rows = target.map((r, i) => {
-    const store = STORES.find(s => s.name === r.매장명);
+    const store = findStoreByName(r.매장명);
     const itemLabel = r.사용기기 + (r.기기번호 ? ' ' + r.기기번호 + '번' : '');
     const owner = (r.환불방법 === '계좌입금' || r.환불방법 === '계좌 입금') ? '본사' : '점주';
     return [
