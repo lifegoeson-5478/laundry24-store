@@ -1302,13 +1302,21 @@ async function exportRefundExcel() {
       r.은행명 || '',
       r.계좌번호 || '',
       r.예금주 || '',
-      r.최종환불금액 || '',
+      parseInt((r.최종환불금액 || '0').toString().replace(/[,원]/g, '')) || 0,
       payDate,
     ];
   });
 
+  // 마지막 줄: 회색 합계 행 (환불 금액 열에 총액)
+  const amtColIdx = header.indexOf('최종\n환불\n금액');
+  const totalAmt = rows.reduce((s, r) => s + r[amtColIdx], 0);
+  const totalRow = header.map(() => '');
+
   await loadXLSX();
-  const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+  const ws = XLSX.utils.aoa_to_sheet([header, ...rows, totalRow]);
+  const amtCol = XLSX.utils.encode_col(amtColIdx);
+  ws[XLSX.utils.encode_cell({ r: rows.length + 1, c: amtColIdx })] =
+    { t: 'n', v: totalAmt, f: `SUM(${amtCol}2:${amtCol}${rows.length + 1})` };
   const wb = XLSX.utils.book_new();
 
   const thinBorder = { style: 'thin', color: { rgb: 'CCCCCC' } };
@@ -1323,9 +1331,13 @@ async function exportRefundExcel() {
       const addr = XLSX.utils.encode_cell({ r: R, c: C });
       if (!ws[addr]) ws[addr] = { t: 's', v: '' };
       const isHeader = R === 0;
+      const isTotal = R === range.e.r;
       const isOwnerCol = C === ownerColIdx;
       let font, fill;
-      if (isHeader) {
+      if (isTotal) {
+        font = { ...baseFont, bold: true, color: { rgb: '1A1D23' } };
+        fill = { fgColor: { rgb: 'D9D9D9' } };
+      } else if (isHeader) {
         if (specialCols.has(header[C])) {
           font = { ...baseFont, bold: true, color: { rgb: 'FF0000' } };
           fill = { fgColor: { rgb: 'EEECE1' } };
@@ -1347,6 +1359,10 @@ async function exportRefundExcel() {
         font,
         fill,
       };
+      if (C === amtColIdx && !isHeader) {
+        ws[addr].s.alignment.horizontal = 'right';
+        ws[addr].s.numFmt = '#,##0';
+      }
     }
   }
 
