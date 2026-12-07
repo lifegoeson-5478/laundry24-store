@@ -812,6 +812,10 @@ catch (e) { document.getElementById('login-screen').style.display = 'flex'; }
       <button class="dlg-x" onclick="document.getElementById('shinsin-content-overlay').style.display='none'" title="닫기">✕</button>
     </div>
     <div class="dlg-bd">
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <input id="shinsin-title-text" class="input" readonly style="flex:1;" title="상신 문서 제목">
+        <button class="btn" id="shinsin-title-copy-btn" onclick="copyShinsinTitle()">제목 복사</button>
+      </div>
       <div id="shinsin-content-loading" style="text-align:center;padding:30px;color:var(--text3);font-size:14px;">
         <div style="font-size:18px;font-weight:700;color:var(--text2);margin-bottom:8px;">AI 분석 중...</div>
         <div>취소사유를 분석하고 상신 내용을 작성하고 있어요</div>

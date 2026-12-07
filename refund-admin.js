@@ -1167,6 +1167,10 @@ async function generateShinsinContent() {
   const overlay = document.getElementById('shinsin-content-overlay');
   document.getElementById('shinsin-content-subtitle').textContent =
     `입금일 ${payDate} 기준 ${target.length}건 · 총 ${totalAmt.toLocaleString()}원`;
+  // 예: 런드리24 고객 환불금(26.12.04)_고객보상_ 67,650원
+  document.getElementById('shinsin-title-text').value =
+    `런드리24 고객 환불금(${payDate.slice(2).replace(/-/g, '.')})_고객보상_ ${totalAmt.toLocaleString()}원`;
+  document.getElementById('shinsin-title-copy-btn').textContent = '제목 복사';
   document.getElementById('shinsin-content-loading').style.display = 'block';
   document.getElementById('shinsin-content-result').style.display = 'none';
   document.getElementById('shinsin-content-error').style.display = 'none';
@@ -1237,6 +1241,14 @@ function copyShinsinContent() {
     const btn = document.getElementById('shinsin-copy-btn');
     btn.textContent = '복사됨!';
     setTimeout(() => btn.textContent = '복사하기', 2000);
+  });
+}
+
+function copyShinsinTitle() {
+  navigator.clipboard.writeText(document.getElementById('shinsin-title-text').value).then(() => {
+    const btn = document.getElementById('shinsin-title-copy-btn');
+    btn.textContent = '복사됨!';
+    setTimeout(() => btn.textContent = '제목 복사', 2000);
   });
 }
 
