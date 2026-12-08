@@ -39,6 +39,23 @@ function rfOnSearch() {
   dd.classList.add('open');
 }
 
+// 드롭다운에서 ↑↓로 고르고 Enter로 선택
+function rfOnKey(e) {
+  const dd = document.getElementById('rf-dropdown');
+  const items = [...dd.querySelectorAll('.rf-dd-item[onclick]')];
+  if (!dd.classList.contains('open') || !items.length) return;
+  let i = items.findIndex(el => el.classList.contains('active'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    i = e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+    items.forEach((el, j) => el.classList.toggle('active', j === i));
+    items[i].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' && i >= 0) {
+    e.preventDefault();
+    items[i].click();
+  }
+}
+
 function rfPickStore(id) {
   rfSelected = rfStores.find(s => s.id === id);
   rfDevice = null; rfPayment = null;
