@@ -46,7 +46,7 @@ function renderList() {
   const filtered = [];
   const base = [];
   STORES.forEach((s, i) => {
-    if (q && !s.name.toLowerCase().includes(q)) return;
+    if (q && !nameMatch(s.name, q)) return;
     if (todayOnly && !isVisitingToday(s)) return;
     base.push(s);
     if (activeFilters.size > 0 && ![...activeFilters].some(k => CHIP_MATCH[k](s))) return;
@@ -77,7 +77,7 @@ function renderList() {
       }
     }
     const rowCls = closedNow ? 'store-closed' : '';
-    return `<tr onclick="openModal(${i})" ${rowCls ? `class="${rowCls}"` : ''}>
+    return `<tr tabindex="0" onclick="openModal(${i})" onkeydown="if(event.key==='Enter')openModal(${i})" ${rowCls ? `class="${rowCls}"` : ''}>
       <td class="td-no">${s.no}${closedNow ? '<span class="closed-strike"></span><span class="closed-stamp">매장 폐점</span>' : ''}</td>
       <td class="td-name">${s.name}${isVisitingToday(s) ? `<span class="today-tag ${getLineClass(s.line, s.frequency)}">오늘</span>` : ''}${closedNow ? '<span class="closed-tag">폐점</span>' : closureStageTagHtml(s)}${s.rondiTopupBlocked ? '<span class="rondi-topup-tag">론디페이 고객센터 지급불가</span>' : ''}</td>
       <td><span class="badge b-${s.type}">${s.type}</span></td>

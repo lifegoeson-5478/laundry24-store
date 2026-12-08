@@ -14,7 +14,7 @@ function renderAlist() {
     <button class="btn btn-sm" onclick="toggleMismatchOnly()">${alistMismatchOnly ? '전체 보기' : '해당 매장만 보기'}</button>`;
   const items = STORES
     .map((s, i) => ({ s, i }))
-    .filter(({ s }) => !q || s.name.toLowerCase().includes(q))
+    .filter(({ s }) => !q || nameMatch(s.name, q))
     .filter(({ s }) => !alistMismatchOnly || (!isEffectivelyClosed(s) && lineFreqMismatch(s)));
 
   document.getElementById('alist').innerHTML = items.map(({ s, i }) => {

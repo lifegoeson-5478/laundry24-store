@@ -17,7 +17,7 @@ function showToast(msg, type = 'success', duration = 3000) {
 }
 
 // 배포할 때마다 버전을 올려주세요 (푸터에 표시됨)
-const APP_VERSION = '1.16.3';
+const APP_VERSION = '1.17.0';
 
 // 아래 두 줄만 본인 값으로 교체하세요
 // ============================================================
@@ -163,7 +163,14 @@ async function showApp() {
   checkShinsinReminder();
   setupRealtime();
   EventBoard.load();   // 메뉴의 "새 이벤트" 숫자용 (기다리지 않음)
+  // 주소의 #페이지로 시작 (비밀번호 재설정 토큰 등 페이지가 아닌 해시는 무시)
+  const start = location.hash.slice(1);
+  if (PAGES.includes(start) && start !== 'list' && (start !== 'admin' || isAdmin)) switchPage(start, true);
 }
+window.addEventListener('popstate', () => {
+  const p = location.hash.slice(1) || 'list';
+  if (PAGES.includes(p) && document.getElementById('app-root').style.display !== 'none') switchPage(p, true);
+});
 
 // ============================================================
 // 관리자 권한 확인 (실제 데이터 쓰기 제한은 Supabase RLS가 담당,
@@ -603,6 +610,12 @@ function isVisitingToday(s) {
 }
 
 
+// 검색어 비교: 띄어쓰기·대소문자 무시 ("강남 역" → "강남역점")
+function nameMatch(text, q) {
+  const n = v => (v || '').replace(/\s/g, '').toLowerCase();
+  return n(text).includes(n(q));
+}
+
 function getSchedByFreq(freq) {
   return schedData.find(s => s.label === freq) || null;
 }
@@ -638,8 +651,11 @@ async function logEvent(event, detail = '') {
   } catch (e) {}
 }
 
-function switchPage(p) {
+const PAGES = ['list', 'schedule', 'refund', 'refundlist', 'events', 'admin'];
+function switchPage(p, fromHistory) {
   if (p === 'admin' && !isAdmin) { showToast('어드민 권한이 없습니다', 'error'); return; }
+  // 주소에 #페이지를 남겨 새로고침·뒤로가기 때 그 페이지로 돌아오게 한다
+  if (!fromHistory && location.hash !== '#' + p) history.pushState(null, '', '#' + p);
   logEvent('page_view', p);
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
@@ -665,11 +681,16 @@ function todayLabel() {
 document.querySelectorAll('.js-today').forEach(el => el.textContent = todayLabel());
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
+    const isOpen = id => document.getElementById(id).style.display !== 'none';
+    // 확인창이 떠 있으면 확인창만 닫는다 (뒤의 입력창은 그대로)
+    if (isOpen('custom-confirm-overlay')) { document.getElementById('custom-confirm-overlay').style.display = 'none'; return; }
     document.getElementById('overlay').classList.remove('open');
     document.getElementById('confirm-overlay').classList.remove('open');
-    document.getElementById('refund-detail-overlay').style.display = 'none';
-    ['template-overlay', 'rondi-alert-overlay', 'custom-confirm-overlay'].forEach(id => document.getElementById(id).style.display = 'none');
-    if (document.getElementById('rondi-card-alert-overlay').style.display !== 'none') closeRondiCardAlert();
+    ['template-overlay', 'rondi-alert-overlay', 'shinsin-content-overlay'].forEach(id => document.getElementById(id).style.display = 'none');
+    if (isOpen('rondi-card-alert-overlay')) closeRondiCardAlert();
+    // 입력 중인 창은 내용이 있으면 닫기 전에 묻는다
+    if (isOpen('refund-form-overlay')) closeRefundForm();
+    if (isOpen('refund-detail-overlay')) closeRefundDetail();
   }
   // "/" 키로 매장 검색창 바로 포커스 (입력 중일 땐 무시)
   if (e.key === '/' && !document.activeElement.closest('input, textarea, select, [contenteditable]') && document.getElementById('page-list').classList.contains('active')) {

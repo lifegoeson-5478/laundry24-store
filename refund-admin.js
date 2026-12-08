@@ -410,13 +410,12 @@ async function openPartialCancelForm() {
   document.getElementById('rform-account-section').style.display = '';
   document.getElementById('rform-shinsin-wrap').style.display = 'none';
 
-  // 초기화
-  ['rform-manager','rform-type','rform-cause','rform-reason','rform-usedate','rform-customer-no','rform-member',
-   'rform-cardco','rform-cardno','rform-appno','rform-appdate','rform-cardamt',
-   'rform-bank','rform-accno','rform-holder','rform-accamt'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = el.tagName === 'SELECT' ? '' : '';
-  });
+  resetRefundFormInputs();
+}
+
+// 폼 입력값·오류 표시를 비우고 창을 연다
+function resetRefundFormInputs() {
+  RFORM_INPUT_IDS.forEach(id => { const el = document.getElementById(id); el.value = ''; el.classList.remove('invalid'); });
   document.getElementById('rform-error').style.display = 'none';
   document.getElementById('rform-submit-btn').disabled = false;
   document.getElementById('rform-submit-btn').textContent = '접수 완료';
@@ -479,34 +478,48 @@ async function _openRefundFormCore() {
     document.getElementById('rform-shinsin-wrap').style.display = 'none';
   }
 
-  // 초기화
-  ['rform-manager','rform-type','rform-cause','rform-reason','rform-usedate','rform-customer-no','rform-member',
-   'rform-cardco','rform-cardno','rform-appno','rform-appdate','rform-cardamt',
-   'rform-bank','rform-accno','rform-holder','rform-accamt'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = el.tagName === 'SELECT' ? '' : '';
-  });
-  document.getElementById('rform-error').style.display = 'none';
-  document.getElementById('rform-submit-btn').disabled = false;
-  document.getElementById('rform-submit-btn').textContent = '접수 완료';
-  document.getElementById('refund-form-overlay').style.display = 'flex';
-  document.getElementById('refund-form-overlay').style.alignItems = 'flex-start';
+  resetRefundFormInputs();
 }
 
-function closeRefundForm() {
-  document.getElementById('refund-form-overlay').style.display = 'none';
+const RFORM_INPUT_IDS = ['rform-manager','rform-type','rform-cause','rform-reason','rform-usedate','rform-customer-no','rform-member',
+  'rform-devnum','rform-cardco','rform-cardno','rform-appno','rform-appdate','rform-cardamt',
+  'rform-bank','rform-accno','rform-holder','rform-accamt'];
+
+// 빨간 테두리는 그 칸을 고치면 바로 지운다
+document.getElementById('refund-form-overlay').addEventListener('input', e => e.target.classList.remove('invalid'));
+
+// 입력한 내용이 있으면 버리기 전에 확인 (force: 접수 완료 후 닫을 때)
+function closeRefundForm(force) {
+  const close = () => { document.getElementById('refund-form-overlay').style.display = 'none'; };
+  const dirty = RFORM_INPUT_IDS.some(id => document.getElementById(id).value.trim());
+  if (force === true || !dirty) return close();
+  showConfirmModal('작성 중인 내용을 버릴까요?', '닫으면 입력한 내용이 모두 사라집니다.', close, { okLabel: '버리고 닫기', tone: 'warn' });
+}
+
+function closeRefundDetail() {
+  const close = () => { document.getElementById('refund-detail-overlay').style.display = 'none'; };
+  const editing = document.getElementById('refund-detail-actions-edit').style.display !== 'none';
+  if (!editing) return close();
+  showConfirmModal('수정 중인 내용을 버릴까요?', '저장하지 않은 수정 내용이 사라집니다.', close, { okLabel: '버리고 닫기', tone: 'warn' });
 }
 
 async function submitRefundForm() {
   const manager = document.getElementById('rform-manager').value.trim();
   const cause = document.getElementById('rform-cause').value.trim();
   const reason = document.getElementById('rform-reason').value.trim();
-  const customerNo = document.getElementById('rform-customer-no').value.trim();
   const member = document.getElementById('rform-member').value;
-  if (!manager || !cause || !reason || !customerNo || !member) {
+  // * 표시된 칸 중 화면에 보이는 칸만 필수 (부분 취소는 카드/계좌 중 해당하는 쪽만 쓰므로 제외)
+  const required = ['rform-manager','rform-devnum','rform-type','rform-cause','rform-reason','rform-customer-no','rform-member'];
+  if (!isPartialCancel) required.push('rform-cardco','rform-cardno','rform-appdate','rform-cardamt','rform-bank','rform-accno','rform-holder','rform-accamt');
+  RFORM_INPUT_IDS.forEach(id => document.getElementById(id).classList.remove('invalid'));
+  const missing = required.map(id => document.getElementById(id)).filter(el => el.offsetParent !== null && !el.value.trim());
+  if (missing.length) {
+    missing.forEach(el => el.classList.add('invalid'));
+    const names = missing.map(el => el.closest('.fg').querySelector('label').textContent.replace(/[*(].*$/, '').trim());
     const err = document.getElementById('rform-error');
-    err.textContent = '담당자명, 상세원인, 취소사유, 고객번호, 회원여부는 필수입니다.';
+    err.textContent = '필수 항목을 입력해 주세요: ' + names.join(', ');
     err.style.display = 'block';
+    missing[0].focus();
     return;
   }
 
@@ -528,13 +541,14 @@ async function submitRefundForm() {
     문의유형: document.getElementById('rform-type').value.trim(),
     상세원인: cause,
     취소사유: reason,
-    이용일시: document.getElementById('rform-usedate').value.trim() || null,
+    // 달력 입력값 "2026-12-08T14:30" → 기존 형식 "2026-12-08 14:30"으로 저장
+    이용일시: document.getElementById('rform-usedate').value.replace('T', ' ') || null,
     고객번호: document.getElementById('rform-customer-no').value.trim() || null,
     회원여부: member,
     카드사명: isCard ? document.getElementById('rform-cardco').value.trim() : null,
     카드번호: isCard ? document.getElementById('rform-cardno').value.trim() : null,
     승인번호: isCard ? document.getElementById('rform-appno').value.trim() : null,
-    승인일시: isCard ? document.getElementById('rform-appdate').value.trim() : null,
+    승인일시: isCard ? document.getElementById('rform-appdate').value.replace('T', ' ') : null,
     최종취소금액: isCard ? document.getElementById('rform-cardamt').value.trim() : null,
     은행명: isAccount ? document.getElementById('rform-bank').value.trim() : null,
     계좌번호: isAccount ? document.getElementById('rform-accno').value.trim() : null,
@@ -555,7 +569,7 @@ async function submitRefundForm() {
       body: JSON.stringify(payload),
     });
     const savedId = Array.isArray(result) && result[0] ? result[0].id : null;
-    closeRefundForm();
+    closeRefundForm(true);
     logEvent('refund_submit', `${payload.매장명} | ${payload.사용기기} | ${payload.환불방법}`);
     const rondi = rfIsRondi(rfSelected);
     const isJumju = !rondi || (rondi && (rfPayment === '현금' || rfPayment === '지역화폐')) || isPartialCancel;
@@ -728,6 +742,13 @@ let refundSortKey = null;
 let refundSortDir = 1;
 let openMonths = null; // 펼쳐진 월 (처음엔 이번 달만, 없으면 가장 최근 달)
 
+// 3000 → "3,000원" (숫자가 아니면 그대로, 비어 있으면 '')
+function fmtWon(v) {
+  if (v === null || v === undefined || v === '') return '';
+  const n = Number(String(v).replace(/,/g, ''));
+  return isNaN(n) ? String(v) : n.toLocaleString('ko-KR') + '원';
+}
+
 function toggleSort(key) {
   if (refundSortKey === key) { refundSortDir *= -1; }
   else { refundSortKey = key; refundSortDir = 1; }
@@ -755,8 +776,9 @@ function renderRefundList() {
   const qc = document.getElementById('refund-search-customer').value.trim();
   let list = refundList.map((r, i) => ({ ...r, _idx: refundList.length - i }));
   if (filter !== 'all') list = list.filter(r => (r.처리완료 ? 'Y' : 'N') === filter);
-  if (q) list = list.filter(r => (r.매장명 || '').includes(q));
-  if (qc) list = list.filter(r => (r.고객번호 || '').includes(qc));
+  if (q) list = list.filter(r => nameMatch(r.매장명, q));
+  // 고객번호는 하이픈·띄어쓰기 없이 비교 (010-1234-5678 = 01012345678)
+  if (qc) list = list.filter(r => nameMatch((r.고객번호 || '').replace(/-/g, ''), qc.replace(/-/g, '')));
   if (refundSortKey) {
     list.sort((a, b) => {
       const va = refundSortKey === '_idx' ? a._idx : (a[refundSortKey] || '');
@@ -807,7 +829,7 @@ function renderRefundList() {
             <td style="padding:8px 10px;white-space:nowrap;">${r.사용기기 || '-'}${r.기기번호 ? ' ' + r.기기번호 : ''}</td>
             <td style="padding:8px 10px;">${r.결제수단 || '-'}</td>
             <td style="padding:8px 10px;white-space:nowrap;">${r.환불방법 || '-'}</td>
-            <td style="padding:8px 10px;">${r.최종취소금액 || r.최종환불금액 || '-'}</td>
+            <td style="padding:8px 10px;white-space:nowrap;text-align:right;">${fmtWon(r.최종취소금액 || r.최종환불금액) || '-'}</td>
             <td style="padding:8px 10px;">${r.고객번호 || '-'}</td>
             <td style="padding:8px 10px;"><span class="tt" data-tt="${(r.취소사유 || '').replace(/"/g, '&quot;')}"><span style="display:inline-block;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;">${r.취소사유 || '-'}</span></span></td>
             <td style="padding:8px 10px;white-space:nowrap;">${r.상신예정일 || '-'}</td>
@@ -882,13 +904,13 @@ function openRefundDetail(id) {
       row('카드번호', r.카드번호),
       row('승인번호', r.승인번호),
       row('승인일시', r.승인일시),
-      row('최종취소금액', r.최종취소금액 ? r.최종취소금액 + '원' : ''),
+      row('최종취소금액', fmtWon(r.최종취소금액)),
     ]) : ''}
     ${(r.은행명 || r.계좌번호) ? section('계좌 환불 정보', [
       row('은행명', r.은행명),
       row('계좌번호', r.계좌번호),
       row('예금주', r.예금주),
-      row('최종환불금액', r.최종환불금액 ? r.최종환불금액 + '원' : ''),
+      row('최종환불금액', fmtWon(r.최종환불금액)),
     ]) : ''}
     ${section('상신 정보', [
       row('입금예정일', r.상신예정일),

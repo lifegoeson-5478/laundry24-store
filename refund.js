@@ -23,7 +23,7 @@ function rfOnSearch() {
   const dd = document.getElementById('rf-dropdown');
   document.getElementById('rf-clear-btn').style.display = q ? 'block' : 'none';
   if (!q) { dd.classList.remove('open'); return; }
-  const hits = rfStores.filter(s => s.name.includes(q)).slice(0, 8);
+  const hits = rfStores.filter(s => nameMatch(s.name, q)).slice(0, 8);
   if (!hits.length) {
     dd.innerHTML = '<div class="rf-dd-item" style="color:var(--text3);">검색 결과 없음</div>';
     dd.classList.add('open'); return;
@@ -34,12 +34,13 @@ function rfOnSearch() {
       : `<span class="rf-pill p-orange">비론디원</span>`;
     const cashTag = s.card_cancel_possible === false
       ? `<span class="rf-pill p-red">현금전용</span>` : '';
-    return `<div class="rf-dd-item" onclick="rfPickStore(${s.id})"><span>${s.name}</span><div class="rf-dd-badges">${rondiTag}${cashTag}</div></div>`;
+    return `<div class="rf-dd-item" data-id="${s.id}" onclick="rfPickStore(${s.id})"><span>${s.name}</span><div class="rf-dd-badges">${rondiTag}${cashTag}</div></div>`;
   }).join('');
+  dd.firstElementChild.classList.add('active'); // Enter 누르면 첫 번째 결과 선택
   dd.classList.add('open');
 }
 
-// 드롭다운에서 ↑↓로 고르고 Enter로 선택
+// 드롭다운에서 ↑↓로 고르고 Enter로 선택, Esc로 닫기
 function rfOnKey(e) {
   const dd = document.getElementById('rf-dropdown');
   const items = [...dd.querySelectorAll('.rf-dd-item[onclick]')];
@@ -53,6 +54,8 @@ function rfOnKey(e) {
   } else if (e.key === 'Enter' && i >= 0) {
     e.preventDefault();
     items[i].click();
+  } else if (e.key === 'Escape') {
+    dd.classList.remove('open');
   }
 }
 
