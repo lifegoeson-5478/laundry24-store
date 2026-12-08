@@ -251,7 +251,7 @@
         <div class="rf-search-wrap" id="rf-search-wrap" style="display:none;">
           <div class="rf-search-row">
             <span class="si"></span>
-            <input type="text" id="rf-store-input" placeholder="매장명을 입력하세요..." oninput="rfOnSearch()" autocomplete="off">
+            <input type="text" id="rf-store-input" placeholder="매장명을 입력하세요..." oninput="rfOnSearch()" onkeydown="rfOnKey(event)" autocomplete="off">
             <button class="rf-clear" id="rf-clear-btn" onclick="rfClearSearch()">✕</button>
           </div>
           <div class="rf-dropdown" id="rf-dropdown"></div>
