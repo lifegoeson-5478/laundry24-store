@@ -740,6 +740,9 @@ function copyTemplate() {
 let refundList = [];
 let refundSortKey = null;
 let refundSortDir = 1;
+// '처리 미완료' 보기에서 방금 완료한 건은 바로 사라지지 않게 남겨둔다 (새로고침·필터 변경 시 정리)
+let justDoneIds = new Set();
+document.getElementById('refund-filter-shinsin').addEventListener('change', () => justDoneIds.clear());
 let openMonths = null; // 펼쳐진 월 (처음엔 이번 달만, 없으면 가장 최근 달)
 
 // 3000 → "3,000원" (숫자가 아니면 그대로, 비어 있으면 '')
@@ -760,6 +763,7 @@ function toggleSort(key) {
 }
 
 async function loadRefundList() {
+  justDoneIds.clear();
   document.getElementById('refund-list-loading').style.display = 'block';
   document.getElementById('refund-list-wrap').style.display = 'none';
   try {
@@ -775,7 +779,7 @@ function renderRefundList() {
   const q = document.getElementById('refund-search').value.trim();
   const qc = document.getElementById('refund-search-customer').value.trim();
   let list = refundList.map((r, i) => ({ ...r, _idx: refundList.length - i }));
-  if (filter !== 'all') list = list.filter(r => (r.처리완료 ? 'Y' : 'N') === filter);
+  if (filter !== 'all') list = list.filter(r => (r.처리완료 ? 'Y' : 'N') === filter || justDoneIds.has(r.id));
   if (q) list = list.filter(r => nameMatch(r.매장명, q));
   // 고객번호는 하이픈·띄어쓰기 없이 비교 (010-1234-5678 = 01012345678)
   if (qc) list = list.filter(r => nameMatch((r.고객번호 || '').replace(/-/g, ''), qc.replace(/-/g, '')));
@@ -1117,6 +1121,7 @@ async function toggleShinsin(id, checked) {
     });
     const item = refundList.find(r => r.id === id);
     if (item) item.처리완료 = checked;
+    if (checked) justDoneIds.add(id); else justDoneIds.delete(id);
     renderRefundList();
     showToast(checked ? '처리 완료로 표시했습니다' : '미완료로 되돌렸습니다');
   } catch(e) {
