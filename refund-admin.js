@@ -779,7 +779,7 @@ function renderRefundList() {
   const q = document.getElementById('refund-search').value.trim();
   const qc = document.getElementById('refund-search-customer').value.trim();
   let list = refundList.map((r, i) => ({ ...r, _idx: refundList.length - i }));
-  if (filter !== 'all') list = list.filter(r => (r.처리완료 ? 'Y' : 'N') === filter || justDoneIds.has(r.id));
+  if (filter !== 'all') list = list.filter(r => (r.처리완료 ? 'Y' : 'N') === filter || justDoneIds.has(String(r.id)));
   if (q) list = list.filter(r => nameMatch(r.매장명, q));
   // 고객번호는 하이픈·띄어쓰기 없이 비교 (010-1234-5678 = 01012345678)
   if (qc) list = list.filter(r => nameMatch((r.고객번호 || '').replace(/-/g, ''), qc.replace(/-/g, '')));
@@ -1119,9 +1119,9 @@ async function toggleShinsin(id, checked) {
       prefer: 'return=minimal',
       body: JSON.stringify({ 처리완료: checked }),
     });
-    const item = refundList.find(r => r.id === id);
+    const item = refundList.find(r => String(r.id) === String(id));
     if (item) item.처리완료 = checked;
-    if (checked) justDoneIds.add(id); else justDoneIds.delete(id);
+    if (checked) justDoneIds.add(String(id)); else justDoneIds.delete(String(id));
     renderRefundList();
     showToast(checked ? '처리 완료로 표시했습니다' : '미완료로 되돌렸습니다');
   } catch(e) {
